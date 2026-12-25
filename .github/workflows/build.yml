@@ -1,0 +1,48 @@
+name: Build APK
+on:
+  push:
+    paths:
+      - 'app_main.dart'
+      - '.github/workflows/build.yml'
+      - '*.jpg'
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Tengeneza project
+        run: |
+          flutter create --org com.happyfamily --project-name happy_family .
+          cp app_main.dart lib/main.dart
+          flutter pub add http shared_preferences
+          sed -i 's/android:label="happy_family"/android:label="Happy Family"/' android/app/src/main/AndroidManifest.xml
+          sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/><application|' android/app/src/main/AndroidManifest.xml
+          pip install pillow
+          python3 << 'PY'
+          from PIL import Image
+          import glob
+          f = sorted(glob.glob('IMG-*.jpg'))[-1]
+          im = Image.open(f).convert('RGB')
+          w, h = im.size
+          s = min(w, h)
+          im = im.crop(((w-s)//2, (h-s)//2, (w+s)//2, (h+s)//2))
+          sizes = {'mdpi':48,'hdpi':72,'xhdpi':96,'xxhdpi':144,'xxxhdpi':192}
+          for d, z in sizes.items():
+              p = f'android/app/src/main/res/mipmap-{d}/ic_launcher.png'
+              im.resize((z, z)).save(p)
+          PY
+          rm -rf android/app/src/main/res/mipmap-anydpi-v26
+      - name: Build APK
+        run: flutter build apk --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: happy-family-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
