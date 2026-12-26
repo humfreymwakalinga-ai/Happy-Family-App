@@ -35,6 +35,27 @@ Future<dynamic> api(String method, String path, [Map? body, String? token]) asyn
   return data;
 }
 
+Future<void> doLogin(BuildContext context, String phone, String pin) async {
+  final data = await api('POST', '/login', {'phone': phone, 'pin': pin});
+  if (!context.mounted) return;
+  Navigator.pushAndRemoveUntil(
+      context,
+      MaterialPageRoute(
+          builder: (_) => HomePage(data: Map<String, dynamic>.from(data))),
+      (_) => false);
+}
+
+Widget field(TextEditingController c, String label,
+        {bool obscure = false, TextInputType? type}) =>
+    Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: TextField(
+          controller: c,
+          obscureText: obscure,
+          keyboardType: type,
+          decoration: InputDecoration(labelText: label, border: const OutlineInputBorder())),
+    );
+
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
   @override
@@ -50,13 +71,7 @@ class _LoginPageState extends State<LoginPage> {
   Future<void> login() async {
     setState(() { loading = true; error = ''; });
     try {
-      final data = await api('POST', '/login', {
-        'phone': phone.text.trim(),
-        'pin': pin.text.trim(),
-      });
-      if (!mounted) return;
-      Navigator.pushReplacement(context,
-          MaterialPageRoute(builder: (_) => HomePage(data: Map<String, dynamic>.from(data))));
+      await doLogin(context, phone.text.trim(), pin.text.trim());
     } catch (e) {
       setState(() => error = 'Imeshindikana: $e');
     }
@@ -73,21 +88,82 @@ class _LoginPageState extends State<LoginPage> {
             const Text('Happy Family',
                 style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold)),
             const SizedBox(height: 32),
-            TextField(controller: phone, keyboardType: TextInputType.phone,
-                decoration: const InputDecoration(
-                    labelText: 'Namba ya simu', border: OutlineInputBorder())),
-            const SizedBox(height: 16),
-            TextField(controller: pin, obscureText: true, keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                    labelText: 'PIN', border: OutlineInputBorder())),
+            field(phone, 'Namba ya simu', type: TextInputType.phone),
+            field(pin, 'PIN', obscure: true, type: TextInputType.number),
             if (error.isNotEmpty)
-              Padding(padding: const EdgeInsets.only(top: 16),
+              Padding(padding: const EdgeInsets.only(bottom: 16),
                   child: Text(error, style: const TextStyle(color: Colors.red))),
-            const SizedBox(height: 24),
             SizedBox(width: double.infinity, height: 50,
                 child: ElevatedButton(
                     onPressed: loading ? null : login,
                     child: Text(loading ? 'Inaingia, subiri...' : 'Ingia'))),
+            const SizedBox(height: 12),
+            TextButton(
+              onPressed: () => Navigator.push(context,
+                  MaterialPageRoute(builder: (_) => const RegisterPage())),
+              child: const Text('Huna akaunti? Tengeneza akaunti'),
+            ),
+          ]),
+        ),
+      );
+}
+
+class RegisterPage extends StatefulWidget {
+  const RegisterPage({super.key});
+  @override
+  State<RegisterPage> createState() => _RegisterPageState();
+}
+
+class _RegisterPageState extends State<RegisterPage> {
+  final group = TextEditingController();
+  final name = TextEditingController();
+  final phone = TextEditingController();
+  final pin = TextEditingController();
+  bool loading = false;
+  String error = '';
+
+  Future<void> register() async {
+    if (group.text.trim().isEmpty || name.text.trim().isEmpty ||
+        phone.text.trim().isEmpty || pin.text.trim().length < 4) {
+      setState(() => error = 'Jaza kila kitu, PIN iwe tarakimu 4 au zaidi');
+      return;
+    }
+    setState(() { loading = true; error = ''; });
+    try {
+      await api('POST', '/groups', {
+        'name': group.text.trim(),
+        'group_name': group.text.trim(),
+        'admin_name': name.text.trim(),
+        'phone': phone.text.trim(),
+        'admin_phone': phone.text.trim(),
+        'pin': pin.text.trim(),
+      });
+      if (!mounted) return;
+      await doLogin(context, phone.text.trim(), pin.text.trim());
+    } catch (e) {
+      setState(() => error = 'Imeshindikana: $e');
+    }
+    if (mounted) setState(() => loading = false);
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: const Text('Tengeneza akaunti')),
+        body: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: Column(children: [
+            const SizedBox(height: 24),
+            field(group, 'Jina la group (mfano: Familia ya Juma)'),
+            field(name, 'Jina lako'),
+            field(phone, 'Namba yako ya simu', type: TextInputType.phone),
+            field(pin, 'Tengeneza PIN (tarakimu 4)', obscure: true, type: TextInputType.number),
+            if (error.isNotEmpty)
+              Padding(padding: const EdgeInsets.only(bottom: 16),
+                  child: Text(error, style: const TextStyle(color: Colors.red))),
+            SizedBox(width: double.infinity, height: 50,
+                child: ElevatedButton(
+                    onPressed: loading ? null : register,
+                    child: Text(loading ? 'Inatengeneza, subiri...' : 'Tengeneza akaunti'))),
           ]),
         ),
       );
@@ -236,8 +312,8 @@ class _HomePageState extends State<HomePage> {
       appBar: AppBar(title: Text('Karibu $name'), actions: [
         IconButton(icon: const Icon(Icons.refresh), onPressed: load),
         IconButton(icon: const Icon(Icons.logout), onPressed: () =>
-            Navigator.pushReplacement(context,
-                MaterialPageRoute(builder: (_) => const LoginPage()))),
+            Navigator.pushAndRemoveUntil(context,
+                MaterialPageRoute(builder: (_) => const LoginPage()), (_) => false)),
       ]),
       body: error.isNotEmpty
           ? Center(child: Padding(padding: const EdgeInsets.all(20), child: Text('Hitilafu: $error')))
