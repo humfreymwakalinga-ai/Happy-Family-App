@@ -89,7 +89,7 @@ class _LoginPageState extends State<LoginPage> {
                 style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold)),
             const SizedBox(height: 32),
             field(phone, 'Namba ya simu', type: TextInputType.phone),
-            field(pin, 'PIN', obscure: true, type: TextInputType.number),
+            field(pin, 'PIN au password', obscure: true),
             if (error.isNotEmpty)
               Padding(padding: const EdgeInsets.only(bottom: 16),
                   child: Text(error, style: const TextStyle(color: Colors.red))),
@@ -119,13 +119,18 @@ class _RegisterPageState extends State<RegisterPage> {
   final name = TextEditingController();
   final phone = TextEditingController();
   final pin = TextEditingController();
+  final confirm = TextEditingController();
   bool loading = false;
   String error = '';
 
   Future<void> register() async {
     if (group.text.trim().isEmpty || name.text.trim().isEmpty ||
         phone.text.trim().isEmpty || pin.text.trim().length < 4) {
-      setState(() => error = 'Jaza kila kitu, PIN iwe tarakimu 4 au zaidi');
+      setState(() => error = 'Jaza kila kitu, PIN/password iwe herufi 4 au zaidi');
+      return;
+    }
+    if (pin.text.trim() != confirm.text.trim()) {
+      setState(() => error = 'PIN/password hazifanani, jaribu tena');
       return;
     }
     setState(() { loading = true; error = ''; });
@@ -137,6 +142,7 @@ class _RegisterPageState extends State<RegisterPage> {
         'phone': phone.text.trim(),
         'admin_phone': phone.text.trim(),
         'pin': pin.text.trim(),
+        'admin_pin': pin.text.trim(),
       });
       if (!mounted) return;
       await doLogin(context, phone.text.trim(), pin.text.trim());
@@ -156,7 +162,8 @@ class _RegisterPageState extends State<RegisterPage> {
             field(group, 'Jina la group (mfano: Familia ya Juma)'),
             field(name, 'Jina lako'),
             field(phone, 'Namba yako ya simu', type: TextInputType.phone),
-            field(pin, 'Tengeneza PIN (tarakimu 4)', obscure: true, type: TextInputType.number),
+            field(pin, 'Tengeneza PIN au password', obscure: true),
+            field(confirm, 'Rudia PIN au password', obscure: true),
             if (error.isNotEmpty)
               Padding(padding: const EdgeInsets.only(bottom: 16),
                   child: Text(error, style: const TextStyle(color: Colors.red))),
@@ -220,7 +227,7 @@ class _HomePageState extends State<HomePage> {
             for (var f in fields)
               Padding(padding: const EdgeInsets.only(bottom: 12),
                   child: TextField(controller: ctrls[f],
-                      keyboardType: (f.contains('amount') || f.contains('id') || f == 'pin' || f == 'phone')
+                      keyboardType: (f.contains('amount') || f.contains('id') || f == 'phone')
                           ? TextInputType.number : TextInputType.text,
                       decoration: InputDecoration(labelText: f, border: const OutlineInputBorder()))),
           ]),
