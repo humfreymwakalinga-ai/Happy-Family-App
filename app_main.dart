@@ -1,20 +1,102 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 const String baseUrl = 'https://happy-family-app.onrender.com';
 
-void main() => runApp(const MyApp());
+final ValueNotifier<Color> themeColorNotifier = ValueNotifier(const Color(0xFF1B5E20));
+final ValueNotifier<int> wallpaperIndexNotifier = ValueNotifier(0);
+final ValueNotifier<String?> customWallpaperPathNotifier = ValueNotifier(null);
+
+final ValueNotifier<Map<String, String>> paymentAccountsNotifier = ValueNotifier({
+  'M-Pesa': 'Haijawekwa',
+  'HaloPesa': 'Haijawekwa',
+  'Airtel Money': 'Haijawekwa',
+});
+
+final List<BoxDecoration> appWallpapers = [
+  const BoxDecoration(color: Color(0xFFF4F7F5)),
+  const BoxDecoration(gradient: LinearGradient(colors: [Color(0xFFE8F5E9), Color(0xFFC8E6C9)], begin: Alignment.topLeft, end: Alignment.bottomRight)),
+  const BoxDecoration(gradient: LinearGradient(colors: [Color(0xFFE3F2FD), Color(0xFFBBDEFB)], begin: Alignment.topCenter, end: Alignment.bottomCenter)),
+  const BoxDecoration(gradient: LinearGradient(colors: [Color(0xFFFFF8E1), Color(0xFFFFECB3)], begin: Alignment.topLeft, end: Alignment.bottomRight)),
+  const BoxDecoration(gradient: LinearGradient(colors: [Color(0xFFF3E5F5), Color(0xFFE1BEE7)], begin: Alignment.topRight, end: Alignment.bottomLeft)),
+  const BoxDecoration(gradient: LinearGradient(colors: [Color(0xFF263238), Color(0xFF37474F)], begin: Alignment.topCenter, end: Alignment.bottomCenter)),
+];
+
+final List<String> wallpaperNames = ['Kawaida', 'Kijani Laini', 'Bluu ya Anga', 'Dhahabu', 'Zambarau', 'Giza'];
+
+Future<void> loadSavedPrefs() async {
+  final prefs = await SharedPreferences.getInstance();
+  wallpaperIndexNotifier.value = prefs.getInt('wp_index') ?? 0;
+  customWallpaperPathNotifier.value = prefs.getString('wp_custom_path');
+  final colorVal = prefs.getInt('theme_color');
+  if (colorVal != null) themeColorNotifier.value = Color(colorVal);
+  final rawAccounts = prefs.getString('payment_accounts');
+  if (rawAccounts != null) {
+    final decoded = Map<String, dynamic>.from(jsonDecode(rawAccounts));
+    paymentAccountsNotifier.value = {
+      'M-Pesa': '${decoded['M-Pesa'] ?? 'Haijawekwa'}',
+      'HaloPesa': '${decoded['HaloPesa'] ?? 'Haijawekwa'}',
+      'Airtel Money': '${decoded['Airtel Money'] ?? 'Haijawekwa'}',
+    };
+  }
+}
+
+Future<void> savePrefs() async {
+  final prefs = await SharedPreferences.getInstance();
+  await prefs.setInt('wp_index', wallpaperIndexNotifier.value);
+  if (customWallpaperPathNotifier.value != null) {
+    await prefs.setString('wp_custom_path', customWallpaperPathNotifier.value!);
+  } else {
+    await prefs.remove('wp_custom_path');
+  }
+  await prefs.setInt('theme_color', themeColorNotifier.value.value);
+  await prefs.setString('payment_accounts', jsonEncode(paymentAccountsNotifier.value));
+}
+
+BoxDecoration currentBackgroundDecoration(int wpIndex, String? customPath) {
+  if (customPath != null && File(customPath).existsSync()) {
+    return BoxDecoration(
+      image: DecorationImage(
+        image: FileImage(File(customPath)),
+        fit: BoxFit.cover,
+        colorFilter: ColorFilter.mode(Colors.black.withOpacity(0.25), BlendMode.darken),
+      ),
+    );
+  }
+  return appWallpapers[wpIndex % appWallpapers.length];
+}
+
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await loadSavedPrefs();
+  runApp(const MyApp());
+}
 
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
   @override
-  Widget build(BuildContext context) => MaterialApp(
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<Color>(
+      valueListenable: themeColorNotifier,
+      builder: (_, color, __) => MaterialApp(
         debugShowCheckedModeBanner: false,
-        title: 'Happy Family',
-        theme: ThemeData(colorSchemeSeed: Colors.green, useMaterial3: true),
+        title: 'Happy Family Vicoba',
+        theme: ThemeData(
+          colorSchemeSeed: color,
+          useMaterial3: true,
+          cardTheme: CardThemeData(
+            elevation: 2,
+            color: Colors.white.withOpacity(0.94),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          ),
+        ),
         home: const LoginPage(),
-      );
+      ),
+    );
+  }
 }
 
 Future<dynamic> api(String method, String path, [Map? body, String? token]) async {
@@ -40,20 +122,26 @@ Future<void> doLogin(BuildContext context, String phone, String pin) async {
   if (!context.mounted) return;
   Navigator.pushAndRemoveUntil(
       context,
-      MaterialPageRoute(
-          builder: (_) => HomePage(data: Map<String, dynamic>.from(data))),
+      MaterialPageRoute(builder: (_) => HomePage(data: Map<String, dynamic>.from(data))),
       (_) => false);
 }
 
 Widget field(TextEditingController c, String label,
-        {bool obscure = false, TextInputType? type}) =>
+        {bool obscure = false, TextInputType? type, IconData? icon}) =>
     Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: TextField(
-          controller: c,
-          obscureText: obscure,
-          keyboardType: type,
-          decoration: InputDecoration(labelText: label, border: const OutlineInputBorder())),
+        controller: c,
+        obscureText: obscure,
+        keyboardType: type,
+        decoration: InputDecoration(
+          labelText: label,
+          prefixIcon: icon != null ? Icon(icon) : null,
+          filled: true,
+          fillColor: Colors.white.withOpacity(0.92),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+        ),
+      ),
     );
 
 class LoginPage extends StatefulWidget {
@@ -80,30 +168,47 @@ class _LoginPageState extends State<LoginPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        body: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-            const Icon(Icons.family_restroom, size: 80, color: Colors.green),
-            const SizedBox(height: 16),
-            const Text('Happy Family',
-                style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 32),
-            field(phone, 'Namba ya simu', type: TextInputType.phone),
-            field(pin, 'PIN au password', obscure: true),
-            if (error.isNotEmpty)
-              Padding(padding: const EdgeInsets.only(bottom: 16),
-                  child: Text(error, style: const TextStyle(color: Colors.red))),
-            SizedBox(width: double.infinity, height: 50,
-                child: ElevatedButton(
-                    onPressed: loading ? null : login,
-                    child: Text(loading ? 'Inaingia, subiri...' : 'Ingia'))),
-            const SizedBox(height: 12),
-            TextButton(
-              onPressed: () => Navigator.push(context,
-                  MaterialPageRoute(builder: (_) => const RegisterPage())),
-              child: const Text('Huna akaunti? Tengeneza akaunti'),
+        body: Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(colors: [Color(0xFF1B5E20), Color(0xFF4CAF50)], begin: Alignment.topCenter, end: Alignment.bottomCenter),
+          ),
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: Card(
+                color: Colors.white.withOpacity(0.96),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    CircleAvatar(radius: 40, backgroundColor: Colors.green.shade50,
+                        child: const Icon(Icons.savings, size: 46, color: Color(0xFF1B5E20))),
+                    const SizedBox(height: 16),
+                    const Text('Happy Family', style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold, color: Color(0xFF1B5E20))),
+                    const Text('Vicoba • M-Pesa • HaloPesa • Airtel Money', style: TextStyle(color: Colors.grey, fontSize: 12)),
+                    const SizedBox(height: 28),
+                    field(phone, 'Namba ya simu', type: TextInputType.phone, icon: Icons.phone),
+                    field(pin, 'PIN au password', obscure: true, icon: Icons.lock),
+                    if (error.isNotEmpty)
+                      Padding(padding: const EdgeInsets.only(bottom: 16),
+                          child: Text(error, style: const TextStyle(color: Colors.red))),
+                    SizedBox(width: double.infinity, height: 52,
+                        child: ElevatedButton(
+                          style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF1B5E20), foregroundColor: Colors.white,
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+                          onPressed: loading ? null : login,
+                          child: Text(loading ? 'Inaingia, subiri...' : 'Ingia', style: const TextStyle(fontSize: 16)),
+                        )),
+                    const SizedBox(height: 12),
+                    TextButton(
+                      onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RegisterPage())),
+                      child: const Text('Huna akaunti? Tengeneza kikundi kipya'),
+                    ),
+                  ]),
+                ),
+              ),
             ),
-          ]),
+          ),
         ),
       );
 }
@@ -154,23 +259,26 @@ class _RegisterPageState extends State<RegisterPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Tengeneza akaunti')),
+        appBar: AppBar(title: const Text('Tengeneza Kikundi / Akaunti')),
         body: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
           child: Column(children: [
-            const SizedBox(height: 24),
-            field(group, 'Jina la group (mfano: Familia ya Juma)'),
-            field(name, 'Jina lako'),
-            field(phone, 'Namba yako ya simu', type: TextInputType.phone),
-            field(pin, 'Tengeneza PIN au password', obscure: true),
-            field(confirm, 'Rudia PIN au password', obscure: true),
+            const SizedBox(height: 12),
+            field(group, 'Jina la kikundi (mfano: Familia ya Juma)', icon: Icons.groups),
+            field(name, 'Jina lako kamili', icon: Icons.person),
+            field(phone, 'Namba yako ya simu', type: TextInputType.phone, icon: Icons.phone),
+            field(pin, 'Tengeneza PIN au password', obscure: true, icon: Icons.lock),
+            field(confirm, 'Rudia PIN au password', obscure: true, icon: Icons.lock_outline),
             if (error.isNotEmpty)
               Padding(padding: const EdgeInsets.only(bottom: 16),
                   child: Text(error, style: const TextStyle(color: Colors.red))),
-            SizedBox(width: double.infinity, height: 50,
+            SizedBox(width: double.infinity, height: 52,
                 child: ElevatedButton(
-                    onPressed: loading ? null : register,
-                    child: Text(loading ? 'Inatengeneza, subiri...' : 'Tengeneza akaunti'))),
+                  style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF1B5E20), foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+                  onPressed: loading ? null : register,
+                  child: Text(loading ? 'Inatengeneza, subiri...' : 'Tengeneza akaunti'),
+                )),
           ]),
         ),
       );
@@ -186,14 +294,19 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   Map<String, dynamic>? dash;
   String error = '';
+  int _tabIndex = 0;
+  bool _hidePersonalBalance = true;
 
-  String get token =>
-      (widget.data['token'] ?? widget.data['access_token'] ?? '').toString();
+  String get token => (widget.data['token'] ?? widget.data['access_token'] ?? '').toString();
+
+  Map<String, dynamic> get currentMember {
+    final m = widget.data['member'];
+    return m is Map ? Map<String, dynamic>.from(m) : <String, dynamic>{};
+  }
 
   dynamic get groupId {
     if (widget.data['group_id'] != null) return widget.data['group_id'];
-    final m = widget.data['member'];
-    if (m is Map && m['group_id'] != null) return m['group_id'];
+    if (currentMember['group_id'] != null) return currentMember['group_id'];
     final g = widget.data['group'];
     if (g is Map) return g['id'];
     return null;
@@ -212,8 +325,65 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
-  void msg(String s) =>
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s)));
+  void msg(String s) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s)));
+
+  Future<void> openContributionDialog() async {
+    final memberIdCtrl = TextEditingController(text: '${currentMember['id'] ?? ''}');
+    final amountCtrl = TextEditingController();
+    final noteCtrl = TextEditingController();
+    String selectedProvider = 'M-Pesa';
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (_) => StatefulBuilder(
+        builder: (context, setLocal) => AlertDialog(
+          title: const Text('Ongeza Mchango (Malipo)'),
+          content: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              DropdownButtonFormField<String>(
+                value: selectedProvider,
+                decoration: const InputDecoration(labelText: 'Akaunti ya Malipo', border: OutlineInputBorder()),
+                items: const [
+                  DropdownMenuItem(value: 'M-Pesa', child: Text('M-Pesa')),
+                  DropdownMenuItem(value: 'HaloPesa', child: Text('HaloPesa')),
+                  DropdownMenuItem(value: 'Airtel Money', child: Text('Airtel Money')),
+                ],
+                onChanged: (v) => setLocal(() => selectedProvider = v ?? 'M-Pesa'),
+              ),
+              const SizedBox(height: 12),
+              TextField(controller: memberIdCtrl, keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(labelText: 'member_id', border: OutlineInputBorder())),
+              const SizedBox(height: 12),
+              TextField(controller: amountCtrl, keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(labelText: 'amount (TZS)', border: OutlineInputBorder())),
+              const SizedBox(height: 12),
+              TextField(controller: noteCtrl,
+                  decoration: const InputDecoration(labelText: 'note / kumbukumbu', border: OutlineInputBorder())),
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Ghairi')),
+            ElevatedButton(onPressed: () => Navigator.pop(context, true), child: const Text('Hifadhi')),
+          ],
+        ),
+      ),
+    );
+    if (ok != true) return;
+    try {
+      final note = noteCtrl.text.trim();
+      await api('POST', '/contributions', {
+        'member_id': int.tryParse(memberIdCtrl.text.trim()) ?? memberIdCtrl.text.trim(),
+        'amount': num.tryParse(amountCtrl.text.trim()) ?? 0,
+        'payment_method': selectedProvider,
+        'provider': selectedProvider,
+        'note': '$selectedProvider${note.isNotEmpty ? ' - $note' : ''}',
+        'description': '$selectedProvider${note.isNotEmpty ? ' - $note' : ''}',
+      }, token);
+      msg('Mchango wa $selectedProvider umehifadhiwa');
+      load();
+    } catch (e) {
+      msg('Hitilafu: $e');
+    }
+  }
 
   Future<void> form(String title, List<String> fields, String path,
       Map<String, dynamic> Function(Map<String, String>) build) async {
@@ -240,8 +410,7 @@ class _HomePageState extends State<HomePage> {
     );
     if (ok != true) return;
     try {
-      await api('POST', path,
-          build({for (var e in ctrls.entries) e.key: e.value.text.trim()}), token);
+      await api('POST', path, build({for (var e in ctrls.entries) e.key: e.value.text.trim()}), token);
       msg('Imehifadhiwa');
       load();
     } catch (e) {
@@ -261,34 +430,87 @@ class _HomePageState extends State<HomePage> {
 
   String fmt(dynamic v) {
     if (v is Map) {
-      return v.entries
-          .where((e) => e.value is! Map && e.value is! List)
-          .map((e) => '${e.key}: ${e.value}')
-          .join('\n');
+      return v.entries.where((e) => e.value is! Map && e.value is! List)
+          .map((e) => '${e.key}: ${e.value}').join('\n');
     }
     return '$v';
   }
+
+  String _findBalance(String keyword) {
+    if (dash == null) return '0';
+    for (var e in dash!.entries) {
+      if (e.key.toLowerCase().contains(keyword) && e.value is num) return '${e.value}';
+      if (e.value is Map) {
+        for (var sub in (e.value as Map).entries) {
+          if (sub.key.toString().toLowerCase().contains(keyword) && sub.value is num) return '${sub.value}';
+        }
+      }
+    }
+    return '0';
+  }
+
+  String _findMyPersonalBalance() {
+    if (dash == null) return '0';
+    final myId = currentMember['id']?.toString();
+    final myPhone = currentMember['phone']?.toString();
+    for (final key in ['my_balance', 'member_balance', 'personal_balance']) {
+      if (dash![key] is num) return '${dash![key]}';
+    }
+    for (var e in dash!.entries) {
+      if (e.value is List) {
+        for (var item in (e.value as List)) {
+          if (item is Map) {
+            final matchId = myId != null && '${item['id'] ?? item['member_id']}' == myId;
+            final matchPhone = myPhone != null && '${item['phone']}' == myPhone;
+            if (matchId || matchPhone) {
+              for (final bKey in ['balance', 'personal_balance', 'total_contribution', 'amount']) {
+                if (item[bKey] is num) return '${item[bKey]}';
+              }
+            }
+          }
+        }
+      }
+    }
+        return _findBalance('contribution');
+  }
+
+  Widget _actionButton(IconData icon, String label, Color color, VoidCallback onTap) => InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Container(padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(color: color.withOpacity(0.15), borderRadius: BorderRadius.circular(16)),
+              child: Icon(icon, color: color, size: 28)),
+          const SizedBox(height: 6),
+          Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+        ]),
+      );
 
   List<Widget> section(String key, dynamic value) {
     if (value is List) {
       final kind = key.contains('expense') ? 'expenses' : 'contributions';
       return [
-        Padding(padding: const EdgeInsets.only(top: 20, bottom: 8),
-            child: Text('$key (${value.length})',
-                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
-        if (value.isEmpty) const Text('Hakuna bado'),
+        Padding(padding: const EdgeInsets.only(top: 18, bottom: 8),
+            child: Text('${key.toUpperCase()} (${value.length})',
+                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, letterSpacing: 0.5))),
+        if (value.isEmpty)
+          const Card(child: Padding(padding: EdgeInsets.all(16), child: Text('Hakuna taarifa bado'))),
         for (var item in value)
           Card(child: ListTile(
-            title: Text(item is Map
-                ? '${item['name'] ?? item['title'] ?? item['amount'] ?? item['id'] ?? ''}'
-                : '$item'),
+            leading: CircleAvatar(
+              backgroundColor: kind == 'expenses' ? Colors.red.shade50 : Colors.green.shade50,
+              child: Icon(kind == 'expenses' ? Icons.arrow_upward : Icons.arrow_downward,
+                  color: kind == 'expenses' ? Colors.red : Colors.green),
+            ),
+            title: Text(item is Map ? '${item['name'] ?? item['title'] ?? item['amount'] ?? item['id'] ?? ''}' : '$item',
+                style: const TextStyle(fontWeight: FontWeight.bold)),
             subtitle: Text(fmt(item)),
             trailing: (item is Map && item['id'] != null &&
                     '${item['status'] ?? ''}'.toLowerCase().contains('pending'))
                 ? Row(mainAxisSize: MainAxisSize.min, children: [
-                    IconButton(icon: const Icon(Icons.check, color: Colors.green),
+                    IconButton(icon: const Icon(Icons.check_circle, color: Colors.green),
                         onPressed: () => decide(kind, item['id'], true)),
-                    IconButton(icon: const Icon(Icons.close, color: Colors.red),
+                    IconButton(icon: const Icon(Icons.cancel, color: Colors.red),
                         onPressed: () => decide(kind, item['id'], false)),
                   ])
                 : null,
@@ -297,70 +519,317 @@ class _HomePageState extends State<HomePage> {
     }
     if (value is Map) {
       return [
-        Padding(padding: const EdgeInsets.only(top: 20, bottom: 8),
-            child: Text(key, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
+        Padding(padding: const EdgeInsets.only(top: 18, bottom: 8),
+            child: Text(key.toUpperCase(), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold))),
         Card(child: ListTile(title: Text(fmt(value)))),
       ];
     }
     return [
       Card(child: ListTile(
         title: Text(key),
-        trailing: Text('$value',
-            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+        trailing: Text('$value', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
       )),
     ];
   }
 
+  Widget _buildDashboard(Color primaryColor) {
+    final name = (currentMember['name'] ?? 'Mwanachama').toString();
+    return ListView(padding: const EdgeInsets.all(16), children: [
+      Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(colors: [primaryColor, primaryColor.withOpacity(0.78)],
+              begin: Alignment.topLeft, end: Alignment.bottomRight),
+          borderRadius: BorderRadius.circular(22),
+          boxShadow: [BoxShadow(color: primaryColor.withOpacity(0.35), blurRadius: 12, offset: const Offset(0, 6))],
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+            Text('Habari, $name', style: const TextStyle(color: Colors.white70, fontSize: 15)),
+            const Icon(Icons.account_balance_wallet, color: Colors.white, size: 28),
+          ]),
+          const SizedBox(height: 10),
+          const Text('AKAUNTI KUU • SALIO LA KIKUNDI (TZS)',
+              style: TextStyle(color: Colors.white70, fontSize: 11, letterSpacing: 0.8)),
+          const SizedBox(height: 4),
+          Text('TZS ${_findBalance('balance')}',
+              style: const TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 18),
+          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('Michango Yote', style: TextStyle(color: Colors.white70, fontSize: 12)),
+              Text('+${_findBalance('contribution')}',
+                  style: const TextStyle(color: Colors.greenAccent, fontWeight: FontWeight.bold, fontSize: 15)),
+            ]),
+            Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              const Text('Matumizi Yote', style: TextStyle(color: Colors.white70, fontSize: 12)),
+              Text('-${_findBalance('expense')}',
+                  style: const TextStyle(color: Colors.orangeAccent, fontWeight: FontWeight.bold, fontSize: 15)),
+            ]),
+          ]),
+        ]),
+      ),
+      const SizedBox(height: 12),
+      Card(child: ListTile(
+        leading: CircleAvatar(backgroundColor: primaryColor.withOpacity(0.15),
+            child: Icon(Icons.lock_person, color: primaryColor)),
+        title: const Text('Salio Lako Binafsi (Siri)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+        subtitle: Text(_hidePersonalBalance ? '•••••• (Wako pekee ndiye anayeona)' : 'TZS ${_findMyPersonalBalance()}',
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+        trailing: IconButton(
+          icon: Icon(_hidePersonalBalance ? Icons.visibility : Icons.visibility_off),
+          onPressed: () => setState(() => _hidePersonalBalance = !_hidePersonalBalance),
+        ),
+      )),
+      const SizedBox(height: 12),
+      ValueListenableBuilder<Map<String, String>>(
+        valueListenable: paymentAccountsNotifier,
+        builder: (_, accounts, __) => Card(
+          child: Padding(padding: const EdgeInsets.all(14),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('AKAUNTI ZA MALIPO YA KIKUNDI', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+              const SizedBox(height: 10),
+              Wrap(spacing: 8, runSpacing: 8, children: accounts.entries.map((e) => Chip(
+                avatar: const Icon(Icons.phone_android, size: 16),
+                label: Text('${e.key}: ${e.value}'),
+              )).toList()),
+            ])),
+        ),
+      ),
+      const SizedBox(height: 14),
+      Card(child: Padding(padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
+        child: Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
+          _actionButton(Icons.person_add, 'Mwanachama', Colors.blue, () {
+            form('Ongeza mwanachama', ['name', 'phone', 'pin', 'role'], '/members',
+                (v) => {...v, 'role': v['role']!.isEmpty ? 'member' : v['role']});
+          }),
+          _actionButton(Icons.payments, 'Mchango', Colors.green, openContributionDialog),
+          _actionButton(Icons.shopping_cart, 'Matumizi', Colors.orange, () {
+            form('Ongeza matumizi', ['title', 'amount', 'description'], '/expenses', (v) => {
+                  'title': v['title'],
+                  'amount': num.tryParse(v['amount']!) ?? 0,
+                  'description': v['description'],
+                  'category': v['title'],
+                });
+          }),
+          _actionButton(Icons.settings, 'Settings', Colors.purple, () => setState(() => _tabIndex = 2)),
+        ]))),
+      for (var e in dash!.entries) ...section(e.key, e.value),
+    ]);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final m = widget.data['member'];
-    final name = m is Map ? (m['name'] ?? '') : '';
-    return Scaffold(
-      appBar: AppBar(title: Text('Karibu $name'), actions: [
-        IconButton(icon: const Icon(Icons.refresh), onPressed: load),
-        IconButton(icon: const Icon(Icons.logout), onPressed: () =>
-            Navigator.pushAndRemoveUntil(context,
-                MaterialPageRoute(builder: (_) => const LoginPage()), (_) => false)),
-      ]),
-      body: error.isNotEmpty
-          ? Center(child: Padding(padding: const EdgeInsets.all(20), child: Text('Hitilafu: $error')))
-          : dash == null
-              ? const Center(child: CircularProgressIndicator())
-              : ListView(padding: const EdgeInsets.all(16), children: [
-                  Wrap(spacing: 8, runSpacing: 8, children: [
-                    ElevatedButton.icon(
-                      icon: const Icon(Icons.person_add),
-                      label: const Text('Mwanachama'),
-                      onPressed: () => form('Ongeza mwanachama',
-                          ['name', 'phone', 'pin', 'role'], '/members',
-                          (v) => {...v, 'role': v['role']!.isEmpty ? 'member' : v['role']}),
-                    ),
-                    ElevatedButton.icon(
-                      icon: const Icon(Icons.payments),
-                      label: const Text('Mchango'),
-                      onPressed: () => form('Ongeza mchango',
-                          ['member_id', 'amount', 'note'], '/contributions',
-                          (v) => {
-                                'member_id': int.tryParse(v['member_id']!) ?? v['member_id'],
-                                'amount': num.tryParse(v['amount']!) ?? 0,
-                                'note': v['note'], 'description': v['note'],
-                              }),
-                    ),
-                    ElevatedButton.icon(
-                      icon: const Icon(Icons.shopping_cart),
-                      label: const Text('Matumizi'),
-                      onPressed: () => form('Ongeza matumizi',
-                          ['title', 'amount', 'description'], '/expenses',
-                          (v) => {
-                                'title': v['title'],
-                                'amount': num.tryParse(v['amount']!) ?? 0,
-                                'description': v['description'],
-                                'category': v['title'],
-                              }),
-                    ),
-                  ]),
-                  for (var e in dash!.entries) ...section(e.key, e.value),
-                ]),
+    return ValueListenableBuilder<String?>(
+      valueListenable: customWallpaperPathNotifier,
+      builder: (_, customPath, __) => ValueListenableBuilder<int>(
+        valueListenable: wallpaperIndexNotifier,
+        builder: (_, wpIndex, __) => ValueListenableBuilder<Color>(
+          valueListenable: themeColorNotifier,
+          builder: (_, primaryColor, __) => Scaffold(
+            appBar: AppBar(
+              title: Text(_tabIndex == 0 ? 'Happy Family' : _tabIndex == 1 ? 'Miamala Yote' : 'Mipangilio (Settings)'),
+              backgroundColor: primaryColor,
+              foregroundColor: Colors.white,
+              actions: [IconButton(icon: const Icon(Icons.refresh), onPressed: load)],
+            ),
+            body: Container(
+              decoration: currentBackgroundDecoration(wpIndex, customPath),
+              child: _tabIndex == 2
+                  ? SettingsPage(userData: widget.data)
+                  : error.isNotEmpty
+                      ? Center(child: Card(child: Padding(padding: const EdgeInsets.all(20), child: Text('Hitilafu: $error'))))
+                      : dash == null
+                          ? const Center(child: CircularProgressIndicator())
+                          : _tabIndex == 0
+                              ? _buildDashboard(primaryColor)
+                              : ListView(padding: const EdgeInsets.all(16), children: [
+                                  for (var e in dash!.entries)
+                                    if (e.value is List) ...section(e.key, e.value),
+                                ]),
+            ),
+            bottomNavigationBar: BottomNavigationBar(
+              currentIndex: _tabIndex,
+              selectedItemColor: primaryColor,
+              onTap: (i) => setState(() => _tabIndex = i),
+              items: const [
+                BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Nyumbani'),
+                BottomNavigationBarItem(icon: Icon(Icons.receipt_long), label: 'Miamala'),
+                BottomNavigationBarItem(icon: Icon(Icons.settings), label: 'Settings'),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
+  }
+}
+
+class SettingsPage extends StatefulWidget {
+  final Map<String, dynamic> userData;
+  const SettingsPage({super.key, required this.userData});
+  @override
+  State<SettingsPage> createState() => _SettingsPageState();
+}
+
+class _SettingsPageState extends State<SettingsPage> {
+  late final TextEditingController mpesaCtrl;
+  late final TextEditingController haloCtrl;
+  late final TextEditingController airtelCtrl;
+
+  String clean(String? v) => (v == null || v == 'Haijawekwa') ? '' : v;
+
+  @override
+  void initState() {
+    super.initState();
+    final acc = paymentAccountsNotifier.value;
+    mpesaCtrl = TextEditingController(text: clean(acc['M-Pesa']));
+    haloCtrl = TextEditingController(text: clean(acc['HaloPesa']));
+    airtelCtrl = TextEditingController(text: clean(acc['Airtel Money']));
+  }
+
+  @override
+  void dispose() {
+    mpesaCtrl.dispose();
+    haloCtrl.dispose();
+    airtelCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickGalleryWallpaper() async {
+    final picked = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 80);
+    if (picked == null) return;
+    customWallpaperPathNotifier.value = picked.path;
+    await savePrefs();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Wallpaper ya picha imewekwa')));
+  }
+
+  Future<void> _savePaymentAccounts() async {
+    String val(TextEditingController c) => c.text.trim().isEmpty ? 'Haijawekwa' : c.text.trim();
+    paymentAccountsNotifier.value = {
+      'M-Pesa': val(mpesaCtrl),
+      'HaloPesa': val(haloCtrl),
+      'Airtel Money': val(airtelCtrl),
+    };
+    await savePrefs();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Akaunti za malipo zimehifadhiwa')));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final m = widget.userData['member'];
+    final name = m is Map ? (m['name'] ?? 'Mwanachama') : 'Mwanachama';
+    final phone = m is Map ? (m['phone'] ?? '-') : '-';
+    final role = m is Map ? (m['role'] ?? 'member') : 'member';
+    final colors = [const Color(0xFF1B5E20), const Color(0xFF0D47A1), const Color(0xFF4A148C), const Color(0xFFE65100), const Color(0xFF006064)];
+
+    return ListView(padding: const EdgeInsets.all(16), children: [
+      Card(child: ListTile(
+        leading: CircleAvatar(radius: 26, backgroundColor: themeColorNotifier.value,
+            child: const Icon(Icons.person, color: Colors.white, size: 30)),
+        title: Text(name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+        subtitle: Text('Simu: $phone\nNafasi: $role • Salio lako ni siri'),
+        isThreeLine: true,
+      )),
+      const SizedBox(height: 16),
+      Card(child: Padding(padding: const EdgeInsets.all(14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('AKAUNTI ZA MALIPO (M-PESA / HALOPESA / AIRTEL)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+          const SizedBox(height: 12),
+          TextField(controller: mpesaCtrl, keyboardType: TextInputType.phone,
+              decoration: const InputDecoration(labelText: 'M-Pesa (Namba / Lipa)', hintText: 'Haijawekwa', border: OutlineInputBorder())),
+          const SizedBox(height: 10),
+          TextField(controller: haloCtrl, keyboardType: TextInputType.phone,
+              decoration: const InputDecoration(labelText: 'HaloPesa', hintText: 'Haijawekwa', border: OutlineInputBorder())),
+          const SizedBox(height: 10),
+          TextField(controller: airtelCtrl, keyboardType: TextInputType.phone,
+              decoration: const InputDecoration(labelText: 'Airtel Money', hintText: 'Haijawekwa', border: OutlineInputBorder())),
+          const SizedBox(height: 12),
+          SizedBox(width: double.infinity,
+              child: ElevatedButton.icon(onPressed: _savePaymentAccounts,
+                  icon: const Icon(Icons.save), label: const Text('Hifadhi Akaunti za Malipo'))),
+        ]))),
+      const SizedBox(height: 16),
+      Card(child: Padding(padding: const EdgeInsets.all(14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('WALLPAPER YA APP', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+          const SizedBox(height: 10),
+          Row(children: [
+            Expanded(child: OutlinedButton.icon(onPressed: _pickGalleryWallpaper,
+                icon: const Icon(Icons.photo_library), label: const Text('Chagua Picha (Gallery)'))),
+            if (customWallpaperPathNotifier.value != null) ...[
+              const SizedBox(width: 8),
+              IconButton(tooltip: 'Ondoa picha', icon: const Icon(Icons.delete_outline, color: Colors.red),
+                  onPressed: () async {
+                    customWallpaperPathNotifier.value = null;
+                    await savePrefs();
+                    setState(() {});
+                  }),
+            ],
+          ]),
+          const SizedBox(height: 12),
+          ValueListenableBuilder<int>(
+            valueListenable: wallpaperIndexNotifier,
+            builder: (_, currentIdx, __) => GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 3, crossAxisSpacing: 10, mainAxisSpacing: 10, childAspectRatio: 0.9),
+              itemCount: appWallpapers.length,
+              itemBuilder: (_, i) {
+                final selected = customWallpaperPathNotifier.value == null && i == currentIdx;
+                return InkWell(
+                  onTap: () async {
+                    customWallpaperPathNotifier.value = null;
+                    wallpaperIndexNotifier.value = i;
+                    await savePrefs();
+                    setState(() {});
+                  },
+                  child: Container(
+                    decoration: appWallpapers[i].copyWith(
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: selected ? Colors.green : Colors.grey.shade400, width: selected ? 3 : 1),
+                    ),
+                    child: Align(alignment: Alignment.bottomCenter,
+                      child: Container(width: double.infinity, padding: const EdgeInsets.symmetric(vertical: 4),
+                        decoration: const BoxDecoration(color: Colors.black54,
+                            borderRadius: BorderRadius.vertical(bottom: Radius.circular(10))),
+                        child: Text(wallpaperNames[i], textAlign: TextAlign.center,
+                            style: const TextStyle(color: Colors.white, fontSize: 10)))),
+                  ),
+                );
+              },
+            ),
+          ),
+        ]))),
+      const SizedBox(height: 16),
+      Card(child: Padding(padding: const EdgeInsets.all(14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('RANGI YA APP', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+          const SizedBox(height: 10),
+          Row(mainAxisAlignment: MainAxisAlignment.spaceAround,
+              children: colors.map((c) => GestureDetector(
+                    onTap: () async {
+                      themeColorNotifier.value = c;
+                      await savePrefs();
+                      setState(() {});
+                    },
+                    child: CircleAvatar(backgroundColor: c, radius: 20,
+                        child: themeColorNotifier.value == c ? const Icon(Icons.check, color: Colors.white) : null),
+                  )).toList()),
+        ]))),
+      const SizedBox(height: 20),
+      SizedBox(width: double.infinity, height: 50,
+          child: ElevatedButton.icon(
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.red.shade700, foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+            icon: const Icon(Icons.logout),
+            label: const Text('Toka (Logout)', style: TextStyle(fontSize: 16)),
+            onPressed: () => Navigator.pushAndRemoveUntil(context,
+                MaterialPageRoute(builder: (_) => const LoginPage()), (_) => false),
+          )),
+    ]);
   }
 }
