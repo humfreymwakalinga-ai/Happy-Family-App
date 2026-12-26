@@ -22,7 +22,7 @@ jobs:
         run: |
           flutter create --org com.happyfamily --project-name happy_family .
           cp app_main.dart lib/main.dart
-          flutter pub add http shared_preferences
+          flutter pub add http shared_preferences image_picker
           sed -i 's/android:label="happy_family"/android:label="Happy Family"/' android/app/src/main/AndroidManifest.xml
           sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/><application|' android/app/src/main/AndroidManifest.xml
           pip install pillow
