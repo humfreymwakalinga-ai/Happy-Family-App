@@ -878,8 +878,10 @@ class _ForgotPinPageState extends State<ForgotPinPage> {
         'pin': newPin.text.trim(),
       });
       if (!mounted) return;
-      Navigator.pop(context);
-      snack(context, 'PIN imebadilishwa, ingia sasa');
+      ScaffoldMessenger.of(context).showSnackBar(
+  const SnackBar(content: Text('PIN imebadilishwa, ingia sasa')),
+);
+Navigator.pop(context);
     } catch (e) {
       setState(() => error = '$e');
     } finally {
