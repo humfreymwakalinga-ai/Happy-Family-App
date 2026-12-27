@@ -833,3 +833,116 @@ class _SettingsPageState extends State<SettingsPage> {
     ]);
   }
 }
+
+class ForgotPinPage extends StatefulWidget {
+  const ForgotPinPage({super.key});
+  @override
+  State<ForgotPinPage> createState() => _ForgotPinPageState();
+}
+
+class _ForgotPinPageState extends State<ForgotPinPage> {
+  final phone = TextEditingController();
+  final code = TextEditingController();
+  final newPin = TextEditingController();
+  final confirm = TextEditingController();
+  bool loading = false;
+  bool codeSent = false;
+  String? error;
+  String? message;
+
+  Future<void> sendCode() async {
+    setState(() { loading = true; error = null; });
+    try {
+      await api('POST', '/forgot-pin', {'phone': phone.text.trim()});
+      setState(() {
+        codeSent = true;
+        message = 'Msimbo umetumwa kwenye ${phone.text.trim()}';
+      });
+    } catch (e) {
+      setState(() => error = '$e');
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  Future<void> resetPin() async {
+    if (newPin.text != confirm.text) {
+      setState(() => error = 'PIN hazifanani');
+      return;
+    }
+    setState(() { loading = true; error = null; });
+    try {
+      await api('POST', '/reset-pin', {
+        'phone': phone.text.trim(),
+        'code': code.text.trim(),
+        'pin': newPin.text.trim(),
+      });
+      if (!mounted) return;
+      Navigator.pop(context);
+      snack(context, 'PIN imebadilishwa, ingia sasa');
+    } catch (e) {
+      setState(() => error = '$e');
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  Widget box(TextEditingController c, String label,
+      {bool obscure = false}) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: TextField(
+        controller: c,
+        obscureText: obscure,
+        keyboardType: TextInputType.number,
+        decoration: InputDecoration(
+          labelText: label,
+          border: const OutlineInputBorder(),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Umesahau PIN')),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          children: [
+            box(phone, 'Namba ya simu uliyojiandikisha'),
+            if (codeSent) ...[
+              box(code, 'Msimbo uliotumwa kwa SMS'),
+              box(newPin, 'PIN mpya', obscure: true),
+              box(confirm, 'Rudia PIN mpya', obscure: true),
+            ],
+            if (message != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Text(message!,
+                    style: const TextStyle(color: Colors.green)),
+              ),
+            if (error != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Text(error!,
+                    style: const TextStyle(color: Colors.red)),
+              ),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                onPressed: loading ? null : (codeSent ? resetPin : sendCode),
+                child: Text(loading
+                    ? 'Subiri...'
+                    : codeSent
+                        ? 'Badilisha PIN'
+                        : 'Nitume msimbo'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
