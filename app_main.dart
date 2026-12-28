@@ -689,6 +689,7 @@ class _HomePageState extends State<HomePage> {
                                 ]),
             ),
             bottomNavigationBar: BottomNavigationBar(
+              type: BottomNavigationBarType.fixed,
               currentIndex: _tabIndex,
               selectedItemColor: primaryColor,
               onTap: (i) => setState(() => _tabIndex = i),
