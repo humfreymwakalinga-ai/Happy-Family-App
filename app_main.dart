@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -93,7 +94,7 @@ class MyApp extends StatelessWidget {
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           ),
         ),
-        home: const LoginPage(),
+        home: const SplashPage(),
       ),
     );
   }
@@ -943,6 +944,63 @@ Navigator.pop(context);
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class SplashPage extends StatefulWidget {
+  const SplashPage({super.key});
+  @override
+  State<SplashPage> createState() => _SplashPageState();
+}
+
+class _SplashPageState extends State<SplashPage> {
+  @override
+  void initState() {
+    super.initState();
+    Timer(const Duration(seconds: 5), () {
+      if (!mounted) return;
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => const LoginPage()),
+      );
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            colors: [Color(0xFF1B5E20), Color(0xFF4CAF50)],
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+          ),
+        ),
+        child: const Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              CircleAvatar(
+                radius: 65,
+                backgroundColor: Colors.white,
+                child: Icon(Icons.savings, size: 75, color: Color(0xFF1B5E20)),
+              ),
+              SizedBox(height: 20),
+              Text('Happy Family',
+                  style: TextStyle(fontSize: 40, fontWeight: FontWeight.bold, color: Colors.white)),
+              Text('Familia Yetu • Pamoja Daima',
+                  style: TextStyle(color: Colors.white70, fontSize: 16)),
+              SizedBox(height: 40),
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: 60),
+                child: LinearProgressIndicator(color: Colors.amber, backgroundColor: Colors.white30),
+              ),
+            ],
+          ),
         ),
       ),
     );
