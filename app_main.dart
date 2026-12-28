@@ -613,7 +613,7 @@ class _HomePageState extends State<HomePage> {
                   'category': v['title'],
                 });
           }),
-          _actionButton(Icons.settings, 'Settings', Colors.purple, () => setState(() => _tabIndex = 2)),
+          _actionButton(Icons.settings, 'Settings', Colors.purple, () => setState(() => _tabIndex = 3)),
         ]))),
       for (var e in dash!.entries) ...section(e.key, e.value),
     ]);
@@ -629,7 +629,7 @@ class _HomePageState extends State<HomePage> {
           valueListenable: themeColorNotifier,
           builder: (_, primaryColor, __) => Scaffold(
             appBar: AppBar(
-              title: Text(_tabIndex == 0 ? 'Happy Family' : _tabIndex == 1 ? 'Miamala Yote' : 'Mipangilio (Settings)'),
+              title: Text(_tabIndex == 0 ? 'Happy Family' : _tabIndex == 1 ? 'Miamala Yote' : _tabIndex == 2 ? 'Event' : 'Mipangilio (Settings)'),
               backgroundColor: primaryColor,
               foregroundColor: Colors.white,
                             leading: const Icon(Icons.account_circle, size: 32),
@@ -643,10 +643,7 @@ class _HomePageState extends State<HomePage> {
                       Navigator.push(context,
                           MaterialPageRoute(builder: (_) => const RegisterPage()));
                     }
-                    if (v == 'event') {
-                      Navigator.push(context,
-                          MaterialPageRoute(builder: (_) => const EventPage()));
-                    }
+                    if (v == 'event') setState(() => _tabIndex = 2);
                   },
                   itemBuilder: (_) => const [
                     PopupMenuItem(value: 'setting', child: Text('⚙️ Setting')),
@@ -676,8 +673,10 @@ class _HomePageState extends State<HomePage> {
             ),
             body: Container(
               decoration: currentBackgroundDecoration(wpIndex, customPath),
-              child: _tabIndex == 2
-                  ? SettingsPage(userData: widget.data)
+              child: _tabIndex == 3
+    ? SettingsPage(userData: widget.data)
+    : _tabIndex == 2
+        ? const EventPage()
                   : error.isNotEmpty
                       ? Center(child: Card(child: Padding(padding: const EdgeInsets.all(20), child: Text('Hitilafu: $error'))))
                       : dash == null
@@ -696,6 +695,7 @@ class _HomePageState extends State<HomePage> {
               items: const [
                 BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Nyumbani'),
                 BottomNavigationBarItem(icon: Icon(Icons.receipt_long), label: 'Miamala'),
+                BottomNavigationBarItem(icon: Icon(Icons.event), label: 'Event'),
                 BottomNavigationBarItem(icon: Icon(Icons.settings), label: 'Settings'),
               ],
             ),
