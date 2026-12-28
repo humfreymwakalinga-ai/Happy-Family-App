@@ -1061,17 +1061,3 @@ class EventPage extends StatelessWidget {
     );
   }
 }
-class EventPage extends StatelessWidget {
-  const EventPage({super.key});
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Event')),
-      body: ListView(padding: const EdgeInsets.all(16), children: const [
-        Card(child: ListTile(leading: Text('🎉', style: TextStyle(fontSize: 28)), title: Text('Sherehe'))),
-        Card(child: ListTile(leading: Text('🕊️', style: TextStyle(fontSize: 28)), title: Text('Misiba'))),
-        Card(child: ListTile(leading: Text('📌', style: TextStyle(fontSize: 28)), title: Text('Nyingine'))),
-      ]),
-    );
-  }
-}
