@@ -632,7 +632,47 @@ class _HomePageState extends State<HomePage> {
               title: Text(_tabIndex == 0 ? 'Happy Family' : _tabIndex == 1 ? 'Miamala Yote' : 'Mipangilio (Settings)'),
               backgroundColor: primaryColor,
               foregroundColor: Colors.white,
-              actions: [IconButton(icon: const Icon(Icons.refresh), onPressed: load)],
+                            leading: const Icon(Icons.account_circle, size: 32),
+                            actions: [
+                IconButton(icon: const Icon(Icons.camera_alt), onPressed: () {}),
+                PopupMenuButton<String>(
+                  icon: const Icon(Icons.more_vert),
+                  onSelected: (v) {
+                    if (v == 'setting') setState(() => _tabIndex = 2);
+                    if (v == 'newgroup') {
+                      Navigator.push(context,
+                          MaterialPageRoute(builder: (_) => const RegisterPage()));
+                    }
+                    if (v == 'event') {
+                      Navigator.push(context,
+                          MaterialPageRoute(builder: (_) => const EventPage()));
+                    }
+                  },
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(value: 'setting', child: Text('⚙️ Setting')),
+                    PopupMenuItem(value: 'newgroup', child: Text('➕ New Group')),
+                    PopupMenuItem(value: 'event', child: Text('📅 Event')),
+                  ],
+                ),
+                IconButton(icon: const Icon(Icons.refresh), onPressed: load),
+                                            ],
+              bottom: PreferredSize(
+                preferredSize: const Size.fromHeight(64),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+                  child: TextField(
+                    decoration: InputDecoration(
+                      hintText: '🔍 Tafuta kikundi au mtu',
+                      filled: true,
+                      fillColor: Colors.white,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(30),
+                        borderSide: BorderSide.none,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             ),
             body: Container(
               decoration: currentBackgroundDecoration(wpIndex, customPath),
@@ -1003,6 +1043,35 @@ class _SplashPageState extends State<SplashPage> {
           ),
         ),
       ),
+    );
+  }
+}
+
+class EventPage extends StatelessWidget {
+  const EventPage({super.key});
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Event')),
+      body: ListView(padding: const EdgeInsets.all(16), children: const [
+        Card(child: ListTile(leading: Text('🎉', style: TextStyle(fontSize: 28)), title: Text('Sherehe'))),
+        Card(child: ListTile(leading: Text('🕊️', style: TextStyle(fontSize: 28)), title: Text('Misiba'))),
+        Card(child: ListTile(leading: Text('📌', style: TextStyle(fontSize: 28)), title: Text('Nyingine'))),
+      ]),
+    );
+  }
+}
+class EventPage extends StatelessWidget {
+  const EventPage({super.key});
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Event')),
+      body: ListView(padding: const EdgeInsets.all(16), children: const [
+        Card(child: ListTile(leading: Text('🎉', style: TextStyle(fontSize: 28)), title: Text('Sherehe'))),
+        Card(child: ListTile(leading: Text('🕊️', style: TextStyle(fontSize: 28)), title: Text('Misiba'))),
+        Card(child: ListTile(leading: Text('📌', style: TextStyle(fontSize: 28)), title: Text('Nyingine'))),
+      ]),
     );
   }
 }
