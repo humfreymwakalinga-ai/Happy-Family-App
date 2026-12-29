@@ -1159,7 +1159,28 @@ class _SettingsPageState extends State<SettingsPage> {
   void msg(String s) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s)));
 
   Future<void> pickProfilePhoto() async {
-    final picked = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 80);
+    final source = await showModalBottomSheet<ImageSource>(
+  context: context,
+  builder: (_) => SafeArea(
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ListTile(
+          leading: const Icon(Icons.camera_alt),
+          title: const Text('Piga picha'),
+          onTap: () => Navigator.pop(context, ImageSource.camera),
+        ),
+        ListTile(
+          leading: const Icon(Icons.photo_library),
+          title: const Text('Chagua kwenye gallery'),
+          onTap: () => Navigator.pop(context, ImageSource.gallery),
+        ),
+      ],
+    ),
+  ),
+);
+if (source == null) return;
+    final picked = await ImagePicker().pickImage(source:source, imageQuality: 80);
     if (picked == null) return;
     profilePhotoNotifier.value = picked.path;
     await savePrefs();
