@@ -494,7 +494,7 @@ class _HomePageState extends State<HomePage> {
         ]),
       );
 
-  List<Widget> section(String key, dynamic value) {
+    List<Widget> section(String key, dynamic value) { 
     if (value is List) {
       final kind = key.contains('expense') ? 'expenses' : 'contributions';
       return [
