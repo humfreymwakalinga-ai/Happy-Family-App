@@ -224,6 +224,7 @@ class _RegisterPageState extends State<RegisterPage> {
   final group = TextEditingController();
   final name = TextEditingController();
   final phone = TextEditingController();
+  final email = TextEditingController();
   final pin = TextEditingController();
   final confirm = TextEditingController();
   bool loading = false;
@@ -247,6 +248,8 @@ class _RegisterPageState extends State<RegisterPage> {
         'admin_name': name.text.trim(),
         'phone': phone.text.trim(),
         'admin_phone': phone.text.trim(),
+        'email': email.text.trim(),
+'admin_email': email.text.trim(),
         'pin': pin.text.trim(),
         'admin_pin': pin.text.trim(),
       });
@@ -268,6 +271,7 @@ class _RegisterPageState extends State<RegisterPage> {
             field(group, 'Jina la kikundi (mfano: Familia ya Juma)', icon: Icons.groups),
             field(name, 'Jina lako kamili', icon: Icons.person),
             field(phone, 'Namba yako ya simu', type: TextInputType.phone, icon: Icons.phone),
+            field(email, 'Email yako (si lazima)', icon: Icons.email_outlined, type: TextInputType.emailAddress),
             field(pin, 'Tengeneza PIN au password', obscure: true, icon: Icons.lock),
             field(confirm, 'Rudia PIN au password', obscure: true, icon: Icons.lock_outline),
             if (error.isNotEmpty)
