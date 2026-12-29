@@ -621,7 +621,7 @@ class _HomePageState extends State<HomePage> {
           )),
       ];
     }
-    if if (value is Map) {
+    if (value is Map) {
       final labels = {'name': 'Jina', 'goal_amount': 'Lengo', 'status': 'Hali', 'balance': 'Salio',
         'total_contributions': 'Jumla ya michango', 'total_expenses': 'Jumla ya matumizi',
         'total_members': 'Idadi ya wanachama', 'role': 'Nafasi yangu', 'phone': 'Simu',
