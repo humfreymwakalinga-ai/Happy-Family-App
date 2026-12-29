@@ -591,13 +591,6 @@ class _HomePageState extends State<HomePage> {
             child: Text(key.toUpperCase(), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold))),
         Card(child: ListTile(title: Text(fmt(value)))),
       ];
-    }
-    return [
-      Card(child: ListTile(
-        title: Text(key),
-        trailing: Text('$value', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
-      )),
-    ];
   }
 
   Widget _buildDashboard(Color primaryColor) {
