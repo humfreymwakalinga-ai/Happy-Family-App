@@ -227,6 +227,7 @@ class _RegisterPageState extends State<RegisterPage> {
   final email = TextEditingController();
   final pin = TextEditingController();
   final confirm = TextEditingController();
+  final goal = TextEditingController();
   bool loading = false;
   String error = '';
 
@@ -250,6 +251,7 @@ class _RegisterPageState extends State<RegisterPage> {
         'admin_phone': phone.text.trim(),
         'email': email.text.trim(),
 'admin_email': email.text.trim(),
+        'goal_amount': double.tryParse(goal.text.trim()) ?? 0,
         'pin': pin.text.trim(),
         'admin_pin': pin.text.trim(),
       });
@@ -269,6 +271,7 @@ class _RegisterPageState extends State<RegisterPage> {
           child: Column(children: [
             const SizedBox(height: 12),
             field(group, 'Jina la kikundi (mfano: Familia ya Juma)', icon: Icons.groups),
+            field(goal, 'Lengo la kikundi (TSh)', type: TextInputType.number, icon: Icons.flag),
             field(name, 'Jina lako kamili', icon: Icons.person),
             field(phone, 'Namba yako ya simu', type: TextInputType.phone, icon: Icons.phone),
             field(email, 'Email yako (si lazima)', icon: Icons.email_outlined, type: TextInputType.emailAddress),
@@ -522,7 +525,67 @@ class _HomePageState extends State<HomePage> {
           )),
       ];
     }
-    if (value is Map) {
+        if (value is Map) {
+      final titles = {
+        'group': 'KIKUNDI',
+        'summary': 'MUHTASARI',
+        'my_account': 'AKAUNTI YANGU',
+      };
+      final labels = {
+        'name': 'Jina',
+        'goal_amount': 'Lengo',
+        'status': 'Hali',
+        'balance': 'Salio',
+        'total_contributions': 'Jumla ya michango',
+        'total_expenses': 'Jumla ya matumizi',
+        'total_members': 'Idadi ya wanachama',
+        'role': 'Nafasi yangu',
+        'phone': 'Simu',
+        'email': 'Barua pepe',
+        'amount': 'Kiasi',
+        'contributed': 'Nilichochanga',
+        'pending_amount': 'Inayosubiri',
+      };
+      String show(dynamic k, dynamic v) {
+        final keyText = '$k';
+        if (v is num &&
+            (keyText.contains('amount') ||
+                keyText.contains('balance') ||
+                keyText.contains('total_') ||
+                keyText == 'contributed')) {
+          return 'TSh ${v.toStringAsFixed(0)}';
+        }
+        return '$v';
+      }
+
+      final rows = value.entries
+          .where((e) =>
+              e.key != 'id' &&
+              !'${e.key}'.endsWith('_id') &&
+              e.value != null &&
+              '${e.value}'.isNotEmpty)
+          .toList();
+      return [
+        Padding(
+          padding: const EdgeInsets.only(top: 18, bottom: 8),
+          child: Text(titles[key] ?? key.toUpperCase(),
+              style: const TextStyle(
+                  fontSize: 15, fontWeight: FontWeight.bold)),
+        ),
+        Card(
+          child: Column(children: [
+            for (var i = 0; i < rows.length; i++) ...[
+              ListTile(
+                title: Text(labels[rows[i].key] ?? '${rows[i].key}'),
+                trailing: Text(show(rows[i].key, rows[i].value),
+                    style: const TextStyle(fontWeight: FontWeight.bold)),
+              ),
+              if (i < rows.length - 1) const Divider(height: 1),
+            ],
+          ]),
+        ),
+      ];
+        } 
       return [
         Padding(padding: const EdgeInsets.only(top: 18, bottom: 8),
             child: Text(key.toUpperCase(), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold))),
