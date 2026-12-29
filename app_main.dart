@@ -1243,6 +1243,7 @@ class _SettingsPageState extends State<SettingsPage> {
               child: ElevatedButton.icon(onPressed: saveAccounts,
                   icon: const Icon(Icons.save), label: const Text('Hifadhi Akaunti za Malipo'))),
         ]))),
+      KikobaSettingsSection(isAdmin: true),
       const SizedBox(height: 16),
       Card(child: Padding(padding: const EdgeInsets.all(14),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
