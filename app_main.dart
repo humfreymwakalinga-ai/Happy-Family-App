@@ -682,7 +682,7 @@ class _HomePageState extends State<HomePage> {
           }),
           _actionButton(Icons.settings, 'Settings', Colors.purple, () => setState(() => _tabIndex = 3)),
         ]))),
-      for (var e in dash!.entries) ...section(e.key, e.value),
+      for (var e in dash!.entries) ...?section(e.key, e.value),
     ]);
   }
 
@@ -752,7 +752,7 @@ class _HomePageState extends State<HomePage> {
                               ? _buildDashboard(primaryColor)
                               : ListView(padding: const EdgeInsets.all(16), children: [
                                   for (var e in dash!.entries)
-                                    if (e.value is List) ...section(e.key, e.value),
+                                    if (e.value is List) ...?section(e.key, e.value),
                                 ]),
             ),
             bottomNavigationBar: BottomNavigationBar(
