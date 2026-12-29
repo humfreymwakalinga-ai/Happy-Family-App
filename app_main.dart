@@ -256,7 +256,7 @@ class _RegisterPageState extends State<RegisterPage> {
     setState(() { loading = true; error = ''; });
     try {
       await api('POST', '/groups', {
-        'name': group.text.trim(),
+        'full_name': group.text.trim(),
         'group_name': group.text.trim(),
         'admin_name': name.text.trim(),
         'full_name': name.text.trim(),
@@ -489,7 +489,7 @@ class _HomePageState extends State<HomePage> {
   Future<void> form(String title, List<String> fields, String path,
       Map<String, dynamic> Function(Map<String, String>) build) async {
     final ctrls = {for (var f in fields) f: TextEditingController()};
-    final labels = {'name': 'Jina', 'phone': 'Namba ya simu', 'pin': 'PIN',
+    final labels = {'full_name': 'Jina kamili', 'phone': 'Namba ya simu', 'pin': 'PIN',
       'role': 'Nafasi (member/admin)', 'title': 'Kichwa', 'amount': 'Kiasi (TSh)',
       'description': 'Maelezo'};
     final ok = await showDialog<bool>(
