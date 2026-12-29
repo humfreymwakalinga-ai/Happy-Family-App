@@ -1548,3 +1548,117 @@ class _ZaidiPageState extends State<ZaidiPage> {
     );
   }
 }
+class KikobaSettingsSection extends StatefulWidget {
+  final bool isAdmin;
+  const KikobaSettingsSection({super.key, required this.isAdmin});
+  @override
+  State<KikobaSettingsSection> createState() => _KikobaSettingsSectionState();
+}
+
+class _KikobaSettingsSectionState extends State<KikobaSettingsSection> {
+  final Map<String, dynamic> s = {
+    'group_name': 'Happy Family',
+    'goal_amount': 0,
+    'contribution_cycle': 'Kila Mwezi',
+    'grace_period_days': 0,
+    'share_value': 0,
+    'loan_interest_rate': 0.0,
+    'max_loan_multiplier': 0,
+    'late_fine_amount': 0,
+    'language': 'Kiswahili',
+    'notifications_enabled': true,
+    'dark_mode': false,
+    'biometric_lock': false,
+  };
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final prefs = await SharedPreferences.getInstance();
+    final saved = prefs.getString('kikoba_settings');
+    if (saved != null) {
+      setState(() => s.addAll(jsonDecode(saved)));
+    }
+  }
+
+  Future<void> _save() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('kikoba_settings', jsonEncode(s));
+    setState(() {});
+  }
+
+  void _edit(String key, String title, {bool isNumber = false, bool isFloat = false}) {
+    if (!widget.isAdmin) return;
+    final c = TextEditingController(text: '${s[key]}');
+    showDialog(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: Text('Badili $title'),
+        content: TextField(
+          controller: c,
+          keyboardType: isNumber || isFloat ? TextInputType.number : TextInputType.text,
+          decoration: InputDecoration(labelText: title),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('GHAIRI')),
+          ElevatedButton(
+            onPressed: () {
+              final v = c.text.trim();
+              s[key] = isNumber ? (int.tryParse(v) ?? s[key]) : isFloat ? (double.tryParse(v) ?? s[key]) : v;
+              _save();
+              Navigator.pop(context);
+            },
+            child: const Text('HIFADHI'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _tile(String title, String subtitle, VoidCallback onTap) =>
+      ListTile(title: Text(title), subtitle: Text(subtitle), trailing: const Icon(Icons.chevron_right), onTap: onTap);
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Padding(
+          padding: EdgeInsets.all(16),
+          child: Text('Mipangilio ya Kikoba', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+        ),
+        _tile('Jina la Kikoba', '${s['group_name']}', () => _edit('group_name', 'Jina la Kikoba')),
+        _tile('Lengo la Akiba', 'TSh ${s['goal_amount']}', () => _edit('goal_amount', 'Lengo la Akiba', isNumber: true)),
+        _tile('Mzunguko wa Michango', '${s['contribution_cycle']}', () => _edit('contribution_cycle', 'Mzunguko')),
+        _tile('Siku za Neema', '${s['grace_period_days']} siku', () => _edit('grace_period_days', 'Siku za Neema', isNumber: true)),
+        _tile('Thamani ya Hisa Moja', 'TSh ${s['share_value']}', () => _edit('share_value', 'Thamani ya Hisa', isNumber: true)),
+        _tile('Riba ya Mkopo', '${s['loan_interest_rate']}%', () => _edit('loan_interest_rate', 'Riba (%)', isFloat: true)),
+        _tile('Kiwango cha Juu cha Mkopo', '${s['max_loan_multiplier']}x akiba', () => _edit('max_loan_multiplier', 'Kiwango cha Mkopo', isNumber: true)),
+        _tile('Faini ya Kuchelewa', 'TSh ${s['late_fine_amount']}', () => _edit('late_fine_amount', 'Faini', isNumber: true)),
+        _tile('Lugha', '${s['language']}', () {
+          s['language'] = s['language'] == 'Kiswahili' ? 'English' : 'Kiswahili';
+          _save();
+        }),
+        SwitchListTile(
+          title: const Text('Arifa'),
+          value: s['notifications_enabled'],
+          onChanged: (v) { s['notifications_enabled'] = v; _save(); },
+        ),
+        SwitchListTile(
+          title: const Text('Mandhari (Dark Mode)'),
+          value: s['dark_mode'],
+          onChanged: (v) { s['dark_mode'] = v; _save(); },
+        ),
+        SwitchListTile(
+          title: const Text('Biometric Lock'),
+          value: s['biometric_lock'],
+          onChanged: (v) { s['biometric_lock'] = v; _save(); },
+        ),
+      ],
+    );
+  }
+}
